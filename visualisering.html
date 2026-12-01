@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<title>Visualisering: Floyd og Backtracking</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:920px;margin:24px auto;padding:0 16px;background:#0f1420;color:#e6e9f0}
+  h1{font-size:22px} h2{font-size:17px;margin-top:0}
+  section{background:#181f30;border-radius:10px;padding:18px;margin-bottom:24px}
+  button{background:#3b6cf6;color:#fff;border:0;border-radius:6px;padding:7px 14px;margin-right:6px;cursor:pointer;font-size:14px}
+  button:disabled{opacity:.4;cursor:default} select{padding:6px;border-radius:6px}
+  svg{width:100%;background:#0f1420;border-radius:8px}
+  table{border-collapse:collapse;margin-top:12px;font-family:ui-monospace,monospace;font-size:14px}
+  td,th{border:1px solid #33405f;padding:4px 14px;text-align:center} tr.cur td{background:#2b3a66}
+  .msg{margin:10px 0;min-height:22px;color:#ffd479}
+  .grid{display:grid;gap:3px;margin:12px 0}
+  .cell{width:46px;height:46px;display:flex;align-items:center;justify-content:center;border-radius:5px;font-size:12px}
+  .wall{background:#05070c}.open{background:#26304b}.path{background:#2e9b5f}.dead{background:#8a3b3b}.cur{outline:3px solid #ffd479}
+  .row{display:flex;gap:30px;flex-wrap:wrap} #stack{font-family:ui-monospace,monospace;font-size:13px;min-width:240px;background:#0f1420;padding:8px;border-radius:8px;max-height:320px;overflow:auto}
+  #stack div{padding:2px 6px;border-left:3px solid #2e9b5f;margin:2px 0}
+</style>
+</head>
+<body>
+<h1>Visualisering</h1>
+
+<section>
+  <h2>1. Autopilot: Floyds cyklusdetektion</h2>
+  <label>Station:
+    <select id="fsel">
+      <option value="ring">A→B→C→D→E→C (ring)</option>
+      <option value="exit">E→F (udgang, ingen ring)</option>
+      <option value="self">Et rum der peger på sig selv</option>
+      <option value="odd">A→B→C (ulige, ingen ring)</option>
+      <option value="even">A→B→C→D (lige, ingen ring)</option>
+    </select>
+  </label>
+  <button id="fprev">◀ Tilbage</button><button id="fnext">Næste ▶</button><button id="fplay">Afspil</button><button id="freset">Nulstil</button>
+  <svg id="fsvg" viewBox="0 0 860 260"></svg>
+  <div class="msg" id="fmsg"></div>
+  <table id="ftab"></table>
+</section>
+
+<section>
+  <h2>2. Labyrint: Backtracking</h2>
+  <button id="mprev">◀ Tilbage</button><button id="mnext">Næste ▶</button><button id="mplay">Afspil</button><button id="mreset">Nulstil</button>
+  <div class="msg" id="mmsg"></div>
+  <div class="row"><div><div class="grid" id="mgrid"></div>
+    <small>Grøn = på stien · Rød = blindgyde (backtrack) · Gul ramme = aktuelt felt</small></div>
+    <div><b>Call stack</b><div id="stack"></div></div></div>
+</section>
+
+<script>
+/* ================= Floyd ================= */
+const stations = {
+  ring:{names:"ABCDEF",next:{A:'B',B:'C',C:'D',D:'E',E:'C',F:null}},
+  exit:{names:"ABCDEF",next:{A:'B',B:'C',C:'D',D:'E',E:'F',F:null}},
+  self:{names:"A",next:{A:'A'}},
+  odd:{names:"ABC",next:{A:'B',B:'C',C:null}},
+  even:{names:"ABCD",next:{A:'B',B:'C',C:'D',D:null}}
+};
+let fsteps=[], fi=0, fcur, timer=null;
+function floydSteps(st){
+  const nx=st.next, s=[]; let slow='A', fast='A';
+  s.push({slow,fast,label:'Start',msg:'Begge markører starter i A.'});
+  let it=0;
+  while(true){
+    if(fast==null||nx[fast]==null){s.push({slow,fast,label:'',msg:'Den hurtige kan ikke komme videre (null) → INGEN ring.',end:true});break;}
+    slow=nx[slow]; fast=nx[nx[fast]]; it++;
+    s.push({slow,fast,label:it,msg:'Langsom → '+slow+', hurtig → '+(fast??'null')+'.'});
+    if(slow===fast){s.push({slow,fast,label:'',msg:'De mødes i '+slow+' → der ER en ring.',meet:slow,end:true});break;}
+    if(fast==null){s.push({slow,fast,label:'',msg:'Hurtig faldt af listen (null) → INGEN ring.',end:true});break;}
+  }
+  const last=s[s.length-1];
+  if(last.meet){ // phase 2
+    let p='A',q=last.meet,t=0;
+    s.push({p,q,phase2:true,label:'Fase 2',msg:'Flyt den ene markør tilbage til A. Begge går ét rum ad gangen.'});
+    while(p!==q){p=nx[p];q=nx[q];t++;s.push({p,q,phase2:true,label:'F2 skridt '+t,msg:'p='+p+', q='+q});}
+    const start=p; let len=1; for(let r=nx[last.meet];r!==last.meet;r=nx[r])len++;
+    s.push({p,q,phase2:true,label:'Resultat',msg:'Ringen starter i '+start+', halen er '+t+' lang, ringen er '+len+' rum lang.',final:true,start});
+  }
+  return s;
+}
+function fload(){const st=stations[fsel.value];fcur=st;fsteps=floydSteps(st);fi=0;frender();}
+function frender(){
+  const st=fcur,names=[...st.names],svg=document.getElementById('fsvg'),W=860,gap=Math.min(120,(W-80)/Math.max(1,names.length-1)),y=130;
+  const pos={};names.forEach((n,i)=>pos[n]=[50+i*gap,y]);
+  const s=fsteps[fi]; let h='<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#7d8bb0"/></marker></defs>';
+  for(const n of names){const t=st.next[n];if(!t)continue;const [x1,y1]=pos[n],[x2,y2]=pos[t];
+    if(n===t)h+=`<path d="M${x1-10},${y1-24} C${x1-40},${y1-80} ${x1+40},${y1-80} ${x1+10},${y1-24}" fill="none" stroke="#7d8bb0" stroke-width="2" marker-end="url(#ar)"/>`;
+    else if(x2>x1)h+=`<line x1="${x1+24}" y1="${y1}" x2="${x2-26}" y2="${y2}" stroke="#7d8bb0" stroke-width="2" marker-end="url(#ar)"/>`;
+    else h+=`<path d="M${x1},${y1-24} C${x1},${y1-110} ${x2},${y2-110} ${x2},${y2-26}" fill="none" stroke="#7d8bb0" stroke-width="2" marker-end="url(#ar)"/>`;}
+  for(const n of names){const [x,yy]=pos[n];let fill='#26304b';
+    if(s.final&&n===s.start)fill='#2e9b5f';
+    h+=`<circle cx="${x}" cy="${yy}" r="24" fill="${fill}" stroke="#7d8bb0" stroke-width="2"/><text x="${x}" y="${yy+6}" text-anchor="middle" fill="#fff" font-size="18">${n}</text>`;}
+  const mk=(n,label,col,dy)=>{if(!n||!pos[n])return'';return `<text x="${pos[n][0]}" y="${pos[n][1]+dy}" text-anchor="middle" fill="${col}" font-size="14" font-weight="bold">${label}</text>`;};
+  if(s.phase2){h+=mk(s.p,'p','#ffd479',58);h+=mk(s.q,'q','#ff7a90',76);}
+  else{ if(s.slow===s.fast&&s.slow)h+=mk(s.slow,'🐢+🐇','#ffd479',58);
+        else{h+=mk(s.slow,'🐢 langsom','#7fd1ff',58);h+=mk(s.fast,'🐇 hurtig','#ffd479',76);} }
+  svg.innerHTML=h;
+  document.getElementById('fmsg').textContent=s.msg;
+  let t='<tr><th>Iteration</th><th>Langsom</th><th>Hurtig</th></tr>';
+  for(let i=0;i<=fi;i++){const x=fsteps[i];if(x.phase2||!x.label&&x.label!==0)continue;t+=`<tr class="${i===fi?'cur':''}"><td>${x.label}</td><td>${x.slow??'null'}</td><td>${x.fast??'null'}</td></tr>`;}
+  document.getElementById('ftab').innerHTML=t;
+  fprev.disabled=fi===0;fnext.disabled=fi===fsteps.length-1;
+}
+const fsel=document.getElementById('fsel'),fprev=document.getElementById('fprev'),fnext=document.getElementById('fnext');
+fsel.onchange=()=>{stop();fload()};
+fprev.onclick=()=>{stop();if(fi>0){fi--;frender()}};
+fnext.onclick=()=>{stop();if(fi<fsteps.length-1){fi++;frender()}};
+document.getElementById('freset').onclick=()=>{stop();fi=0;frender()};
+document.getElementById('fplay').onclick=()=>{stop();timer=setInterval(()=>{if(fi<fsteps.length-1){fi++;frender()}else stop()},900)};
+function stop(){clearInterval(timer);timer=null}
+fload();
+
+/* ================= Maze ================= */
+const maze=[[1,0,1,1,1,0],[1,1,1,0,1,0],[0,0,1,0,1,1],[0,1,1,1,0,1],[0,1,0,0,0,1],[0,1,1,1,1,1]];
+const DR=[1,0,-1,0],DC=[0,1,0,-1],DN=['ned','højre','op','venstre'];
+let msteps=[],mi=0,mtimer=null;
+function mazeSteps(){
+  const N=maze.length,M=maze[0].length,path=maze.map(r=>r.map(()=>0)),dead=maze.map(r=>r.map(()=>0)),stack=[],out=[];
+  const snap=(msg,cur)=>out.push({path:path.map(r=>[...r]),dead:dead.map(r=>[...r]),stack:stack.slice(),msg,cur});
+  function solve(r,c){
+    if(r<0||c<0||r>=N||c>=M){return false;}
+    if(maze[r][c]===0||path[r][c]===1){return false;}
+    path[r][c]=1;stack.push(`solveMaze(${r},${c})`);snap(`Går ind i (${r},${c}) – markeret som sti.`,[r,c]);
+    if(r===N-1&&c===M-1){snap(`Mål nået i (${r},${c})!`,[r,c]);return true;}
+    for(let d=0;d<4;d++){
+      snap(`(${r},${c}) prøver ${DN[d]}`,[r,c]);
+      if(solve(r+DR[d],c+DC[d]))return true;
+    }
+    path[r][c]=0;dead[r][c]=1;stack.pop();snap(`Blindgyde i (${r},${c}) – backtrack.`,[r,c]);
+    return false;
+  }
+  solve(0,0);return out;
+}
+function mrender(){
+  const s=msteps[mi],g=document.getElementById('mgrid');g.style.gridTemplateColumns=`repeat(${maze[0].length},46px)`;
+  g.innerHTML='';
+  maze.forEach((row,r)=>row.forEach((v,c)=>{const d=document.createElement('div');d.className='cell '+(v===0?'wall':s.path[r][c]?'path':s.dead[r][c]?'dead':'open');
+    if(s.cur&&s.cur[0]===r&&s.cur[1]===c)d.classList.add('cur');d.textContent=v?`${r},${c}`:'';g.appendChild(d)}));
+  document.getElementById('mmsg').textContent=`Trin ${mi+1}/${msteps.length}: `+s.msg;
+  document.getElementById('stack').innerHTML=s.stack.slice().reverse().map(x=>`<div>${x}</div>`).join('')||'(tom)';
+  mprev.disabled=mi===0;mnext.disabled=mi===msteps.length-1;
+}
+const mprev=document.getElementById('mprev'),mnext=document.getElementById('mnext');
+function mstop(){clearInterval(mtimer);mtimer=null}
+mprev.onclick=()=>{mstop();if(mi>0){mi--;mrender()}};
+mnext.onclick=()=>{mstop();if(mi<msteps.length-1){mi++;mrender()}};
+document.getElementById('mreset').onclick=()=>{mstop();mi=0;mrender()};
+document.getElementById('mplay').onclick=()=>{mstop();mtimer=setInterval(()=>{if(mi<msteps.length-1){mi++;mrender()}else mstop()},350)};
+msteps=mazeSteps();mrender();
+</script>
+</body>
+</html>
