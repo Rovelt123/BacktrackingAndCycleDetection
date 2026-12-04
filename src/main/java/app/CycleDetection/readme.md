@@ -17,6 +17,10 @@ Kald `compareTime()` for at sammenligne algoritmerne.
 | Floyd | O(n) | O(1) | 28,77 ms |
 | HashSet | O(n) forventet | O(n) | 184,24 ms |
 
+Begge algoritmer har en forventet tidskompleksitet på O(n).
+Floyd har en space complexity på O(1), da den kun bruger
+to markører. HashSet har O(n), da den gemmer de besøgte rum.
+
 Floyd var 6,4 gange hurtigere i målingen.
 HashSet bruger ekstra hukommelse på besøgte rum og
 udfører hashing, opslag og indsættelser.
