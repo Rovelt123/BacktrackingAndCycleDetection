@@ -7,7 +7,7 @@ import java.util.LinkedList;
 
 public class CycleDetection {
 
-    static Room[] RoomString = {
+    static Room[] roomString = {
             new Room("A"),
             new Room("B"),
             new Room("C"),
@@ -16,20 +16,21 @@ public class CycleDetection {
             new Room("F"),
     };
 
-    static LinkedList<Room> Rooms = new LinkedList<>();
+    static LinkedList<Room> rooms = new LinkedList<>();
+    static LinkedList<Room> bigData = new LinkedList<>();
 
     public static void main(String[] args) {
 
 
-        Rooms.addAll(Arrays.asList(RoomString));
+        rooms.addAll(Arrays.asList(roomString));
 
         // Med cyklus
         /*addCycleDetection();
-        runDetection(Rooms.get(0));*/
+        runDetection(rooms.get(0));*/
 
         // Uden cyklus
         /*noCycleDetection();
-        runDetection(Rooms.get(0));*/
+        runDetection(rooms.get(0));*/
 
         // Tom rute
         //runDetection(null);
@@ -45,58 +46,77 @@ public class CycleDetection {
         room1.setNext(room2);
         runDetection(room1);*/
 
-        //Ulige antal rum
-        noCycleDetection();
-        Rooms.get(4).setNext(null);
-        runDetection(Rooms.get(0));
+        // Ulige antal rum
+        /*noCycleDetection();
+        rooms.get(4).setNext(null);
+        runDetection(rooms.get(0));*/
+
+        // HashSet
+        /*addCycleDetection();
+        if (solveHashSet(rooms.get(0), true)) {
+            System.out.println("Cycle detected!");
+        } else {
+            System.out.println("No cycle detected!");
+        }*/
+
+        // Compare tiden
+        compareTime();
 
     }
 
     public static void addCycleDetection() {
-        for (int i = 0; i < RoomString.length - 1; i++) {
-            if (Rooms.get(i) == Rooms.get(4)) {
-                Rooms.get(i).setNext(Rooms.get(2));
+        for (int i = 0; i < roomString.length - 1; i++) {
+            if (rooms.get(i) == rooms.get(4)) {
+                rooms.get(i).setNext(rooms.get(2));
             } else {
-                Rooms.get(i).setNext(Rooms.get(i + 1));
+                rooms.get(i).setNext(rooms.get(i + 1));
             }
         }
     }
 
     public static void noCycleDetection() {
-        for (int i = 0; i < RoomString.length - 1; i++) {
-            Rooms.get(i).setNext(Rooms.get(i + 1));
+        for (int i = 0; i < roomString.length - 1; i++) {
+            rooms.get(i).setNext(rooms.get(i + 1));
         }
     }
 
     public static void runDetection(Room head) {
-        if (solve(head)) {
+        if (solve(head, true)) {
             System.out.println("Cycle detected!");
         } else {
             System.out.println("No cycle detected!");
         }
     }
 
-    public static Boolean solve(Room head) {
+    public static Boolean solve(Room head, boolean print) {
 
         int counter = 1;
         Room rabbit = head;
         Room turtle = head;
-        System.out.println("Rabbit starter på: " + (rabbit == null ? "Findes ikke" : rabbit.getRoom()));
-        System.out.println("Turtle starter på: " + (turtle == null ? "Findes ikke" : turtle.getRoom()));
+        if (print) {
+            System.out.println("Rabbit starter på: " + (rabbit == null ? "Findes ikke" : rabbit.getRoom()));
+            System.out.println("Turtle starter på: " + (turtle == null ? "Findes ikke" : turtle.getRoom()));
+        }
 
         while (rabbit != null && rabbit.getNext() != null) {
-            System.out.println("\nStep: " + counter);
+
+            if (print) System.out.println("\nStep: " + counter);
             turtle = turtle.getNext();
             rabbit = rabbit.getNext().getNext();
 
             if (rabbit == turtle) {
-                System.out.println("Turtle og Rabbit lander begge på: " + (rabbit == null ? "Findes ikke" : rabbit.getRoom()));
-                printStartCycle(head, turtle, rabbit);
-                printCycleLength(turtle);
+                if (print){
+                    System.out.println("Turtle og Rabbit lander begge på: " + (rabbit == null ? "Findes ikke" : rabbit.getRoom()));
+                    printStartCycle(head, turtle, rabbit);
+                    printCycleLength(turtle);
+                }
                 return true;
             }
-            System.out.println("Turtle rykker 1 gang og lander på: " + (turtle == null ? "Findes ikke" : turtle.getRoom()));
-            System.out.println("Rabbit rykker 2 gange og lander på: " + (rabbit == null ? "Findes ikke" : rabbit.getRoom()));
+
+            if (print) {
+                System.out.println("Turtle rykker 1 gang og lander på: " + (turtle == null ? "Findes ikke" : turtle.getRoom()));
+                System.out.println("Rabbit rykker 2 gange og lander på: " + (rabbit == null ? "Findes ikke" : rabbit.getRoom()));
+            }
 
             counter++;
         }
@@ -139,22 +159,84 @@ public class CycleDetection {
         System.out.println("Cyclus længde er derfor: "+ (counter));
     }
 
-    public static boolean solveHashSet(Room head) {
+    public static boolean solveHashSet(Room head, boolean print) {
 
         HashSet<Room> visited = new HashSet<>();
         Room current = head;
+        int counter = 1;
 
-        while (current != null && ) {
+        while (current != null) {
+
+            if (print) {
+                System.out.println("\nStep: " + counter);
+                System.out.println("Besøger rum: " + current.getRoom());
+            }
 
             if (visited.contains(current)) {
+                if (print) {
+                    System.out.println("Rum " + current.getRoom() + " er allerede besøgt!");
+                }
                 return true;
             }
-            visited.add(current);
-            current = current.getNext();
 
+            visited.add(current);
+
+            if (print) {
+                System.out.println("Tilføjer " + current.getRoom() + " til visited");
+            }
+
+            current = current.getNext();
+            counter++;
         }
 
         return false;
+    }
+
+    public static void createBigData() {
+
+        bigData.clear();
+
+        Room previous = null;
+        Room cycleStart = null;
+
+        for (int i = 0; i < 1000000; i++) {
+
+            Room current = new Room(Integer.toString(i));
+
+            bigData.add(current);
+
+            if (previous != null) {
+                previous.setNext(current);
+            }
+
+            if (i == 500000) {
+                cycleStart = current;
+            }
+
+            previous = current;
+        }
+
+        previous.setNext(cycleStart);
+    }
+
+    public static void compareTime() {
+
+        createBigData();
+
+        // Floyd
+        long floydStartTime = System.nanoTime();
+        solve(bigData.get(0), false);
+        long floydEndTime = System.nanoTime();
+        long floydDuration = floydEndTime - floydStartTime;
+
+        // HashSet
+        long hashSetStartTime = System.nanoTime();
+        solveHashSet(bigData.get(0), false);
+        long hashSetEndTime = System.nanoTime();
+        long hashSetDuration = hashSetEndTime - hashSetStartTime;
+
+        System.out.println("Floyd: " + floydDuration + " ns");
+        System.out.println("HashSet: " + hashSetDuration + " ns");
     }
 
 }
