@@ -25,8 +25,8 @@ public class CycleDetection {
         rooms.addAll(Arrays.asList(roomString));
 
         // Med cyklus
-        /*addCycleDetection();
-        runDetection(rooms.get(0));*/
+        addCycleDetection();
+        runDetection(rooms.get(0));
 
         // Uden cyklus
         /*noCycleDetection();
@@ -60,7 +60,7 @@ public class CycleDetection {
         }*/
 
         // Compare tiden
-        compareTime();
+        //compareTime();
 
     }
 
