@@ -26,38 +26,34 @@ public class CycleDetection {
 
         // Med cyklus
         addCycleDetection();
-        runDetection(rooms.get(0));
+        runDetection(rooms.get(0), new FloydStrategy());
 
         // Uden cyklus
         /*noCycleDetection();
-        runDetection(rooms.get(0));*/
+        runDetection(rooms.get(0), new FloydStrategy());*/
 
         // Tom rute
-        //runDetection(null);
+        //runDetection(null, new FloydStrategy());
 
         // Rum der peger på sig selv
         /*Room singleRoom = new Room("A");
         singleRoom.setNext(singleRoom);
-        runDetection(singleRoom);*/
+        runDetection(singleRoom, new FloydStrategy());*/
 
         // To rum med samme navn
         /*Room room1 = new Room("A");
         Room room2 = new Room("A");
         room1.setNext(room2);
-        runDetection(room1);*/
+        runDetection(room1, new FloydStrategy());*/
 
         // Ulige antal rum
         /*noCycleDetection();
         rooms.get(4).setNext(null);
-        runDetection(rooms.get(0));*/
+        runDetection(rooms.get(0), new FloydStrategy());*/
 
         // HashSet
         /*addCycleDetection();
-        if (solveHashSet(rooms.get(0), true)) {
-            System.out.println("Cycle detected!");
-        } else {
-            System.out.println("No cycle detected!");
-        }*/
+        runDetection(rooms.get(0), new HashSetStrategy());*/
 
         // Compare tiden
         //compareTime();
@@ -80,8 +76,8 @@ public class CycleDetection {
         }
     }
 
-    public static void runDetection(Room head) {
-        if (solve(head, true)) {
+    public static void runDetection(Room head, CycleStrategy strategy) {
+        if (strategy.detect(head)) {
             System.out.println("Cycle detected!");
         } else {
             System.out.println("No cycle detected!");
